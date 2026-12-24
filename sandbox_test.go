@@ -136,6 +136,13 @@ func TestSandbox(t *testing.T) {
 	if got := do("GET", a.FHIR+"/Observation?patient.name=thapa", a.Token, "", 200); !strings.Contains(got, "bp-bikash") {
 		t.Errorf("the sample records are missing: %s", got)
 	}
+	// Both values must be in the same component: 152 is the systolic pressure, not the diastolic.
+	for code, found := range map[string]bool{"8480-6": true, "8462-4": false} {
+		got := do("GET", a.FHIR+"/Observation?component-code-value-quantity="+code+"$gt140", a.Token, "", 200)
+		if strings.Contains(got, "bp-bikash") != found {
+			t.Errorf("%s above 140: found should be %v: %s", code, found, got)
+		}
+	}
 
 	// Spaces are kept apart.
 	do("PUT", a.FHIR+"/Patient/secret", a.Token, `{"resourceType":"Patient","id":"secret","name":[{"family":"Hidden"}]}`, 201)
@@ -211,7 +218,7 @@ func TestSandbox(t *testing.T) {
 		FROM sandbox_space s WHERE slug = $1`, slug).Scan(&ended, &searches, &creates); err != nil {
 		t.Fatal(err)
 	}
-	if !ended || searches != 2 || creates != 1 { // not the sample records
+	if !ended || searches != 4 || creates != 1 { // not the sample records
 		t.Errorf("ended %v, %d searches, %d creates", ended, searches, creates)
 	}
 

@@ -6,6 +6,7 @@ const examples = [
   ["All patients", "GET", "Patient"],
   ["Patient by name", "GET", "Patient?name=rai"],
   ["Low haemoglobin", "GET", "Observation?code=718-7&value-quantity=lt12"],
+  ["High blood pressure", "GET", "Observation?component-code-value-quantity=8480-6$gt140"],
   ["By the patient’s name", "GET", "Observation?patient.name=thapa"],
   ["Add a patient", "POST", "Patient", { resourceType: "Patient", name: [{ family: "Example", given: ["New"] }], gender: "other" }],
   ["A mistake", "POST", "Patient", { resourceType: "Patient", birthDate: "yesterday" }],
