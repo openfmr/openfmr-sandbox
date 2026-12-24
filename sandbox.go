@@ -73,11 +73,11 @@ func New(ctx context.Context, databaseURL, publicURL string, server *url.URL, li
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			var large *http.MaxBytesError
 			if errors.As(err, &large) {
-				s.refuse(w, http.StatusRequestEntityTooLarge, s.tooLarge())
+				refuse(w, http.StatusRequestEntityTooLarge, s.tooLarge())
 				return
 			}
 			log.Error("the FHIR server did not answer", "error", err)
-			s.refuse(w, http.StatusBadGateway, "the FHIR server did not answer; try again shortly")
+			refuse(w, http.StatusBadGateway, "the FHIR server did not answer; try again shortly")
 		},
 	}
 	conn, err := pgx.Connect(ctx, databaseURL)
@@ -279,7 +279,7 @@ func (s *Sandbox) limit(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Unlock()
 	if status != 0 {
-		s.refuse(w, status, message)
+		refuse(w, status, message)
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, s.limits.Body)
@@ -291,7 +291,7 @@ func (s *Sandbox) tooLarge() string {
 }
 
 // refuse answers in the form that FHIR clients expect.
-func (s *Sandbox) refuse(w http.ResponseWriter, status int, message string) {
+func refuse(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/fhir+json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)

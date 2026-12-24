@@ -45,7 +45,7 @@ func run(ctx context.Context, log *slog.Logger) error {
 	go s.Run(ctx)
 	srv := &http.Server{
 		Addr:              setting["SANDBOX_LISTEN"],
-		Handler:           s.Handler(),
+		Handler:           onlyHTTPS(setting["SANDBOX_PUBLIC_URL"], s.Handler()),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      90 * time.Second,

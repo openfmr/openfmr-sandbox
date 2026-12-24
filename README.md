@@ -16,6 +16,7 @@ This program runs in front of an ordinary OpenFMR server. A space is a tenant, a
 
 - A space is deleted after 24 hours. All of them are deleted when this program starts, because it makes a new signing key.
 - Limits: 100 spaces at a time, and for each space 3,000 requests, 300 saves and 64 kB in one request. They are in `sandbox.go`.
+- When its public address starts with `https://`, a visitor who comes over plain `http://` is sent to it, and other unencrypted requests are refused. The gateway in front must set `X-Forwarded-Proto`, as Traefik does.
 - It needs a database of its own, and refuses to start if it finds any other tenant there.
 
 **What is kept:** before a space is deleted, its audit records are counted by action and record type. The counts stay in the table `sandbox_use`, and the times of each space in `sandbox_space`. Nothing a visitor typed is kept.
