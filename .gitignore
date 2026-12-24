@@ -1,0 +1,4 @@
+/out/
+/sandbox
+.env
+.DS_Store

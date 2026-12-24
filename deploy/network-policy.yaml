@@ -1,0 +1,13 @@
+# Lets the Traefik gateway reach the sandbox, and nothing else. Only needed where the namespace
+# blocks incoming traffic by default. A cluster administrator has to apply it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: openfmr-sandbox}
+spec:
+  podSelector: {matchLabels: {app: openfmr-sandbox}}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+      podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+    ports: [{port: 8080, protocol: TCP}]

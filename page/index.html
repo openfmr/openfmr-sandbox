@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenFMR sandbox</title>
+<meta name="description" content="Try the OpenFMR FHIR server with made-up data. Your own space for a day, no sign-up.">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+<a href="https://openfmr.org/">open<b>FMR</b></a>
+<h1>Try a FHIR server in your browser</h1>
+<p>Get a space of your own with a few sample patients. Send requests from this page, or from any FHIR client. No sign-up.</p>
+<p class="warn"><strong>Made-up data only.</strong> Never enter anything about a real person. Each space is deleted after 24 hours, or sooner when the server is updated.</p>
+<button id="create" type="button">Get my space</button>
+<p id="status" role="status"></p>
+</header>
+<noscript><p class="wide">This page needs JavaScript. You can also use the command line: <code>curl -X POST</code> to <code>/sandbox/spaces</code> gives you an address and a token.</p></noscript>
+<main id="space" hidden>
+<section>
+<h2>Your space</h2>
+<p>It ends <time id="ends"></time>. Only someone with this token can open it.</p>
+<label for="fhir">FHIR address</label>
+<div class="copy"><input id="fhir" readonly><button type="button" data-copy="fhir">Copy</button></div>
+<label for="token">Token</label>
+<div class="copy"><input id="token" readonly><button type="button" data-copy="token">Copy</button></div>
+</section>
+<section>
+<h2>Send a request</h2>
+<p>Start from an example, then change it.</p>
+<div id="examples"></div>
+<form id="form">
+<label for="method">Method</label><select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>DELETE</option></select>
+<label for="path">Path after the FHIR address</label><input id="path" value="Patient" spellcheck="false" autocapitalize="off">
+<div id="content"><label for="body">Record</label><textarea id="body" rows="10" spellcheck="false"></textarea></div>
+<button id="send">Send</button>
+</form>
+</section>
+<section class="wide">
+<h2>Answer</h2>
+<p id="result" role="status">Nothing sent yet.</p>
+<pre id="answer" tabindex="0"></pre>
+</section>
+</main>
+<footer><p>We keep a count of what each space was used for, such as “12 searches for Observation”. We don’t keep what you saved or searched for. <a href="https://github.com/openfmr/openfmr/blob/main/docs/guide/search.md">Search guide</a></p></footer>
+</body>
+</html>

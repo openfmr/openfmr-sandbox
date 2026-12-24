@@ -1,0 +1,109 @@
+# One pod with PostgreSQL, OpenFMR and the sandbox in front of it, and an HTTPS address. See
+# ../README.md. PostgreSQL and OpenFMR only listen inside the pod.
+# All CPU limits together stay below 1, because the namespace has other work to do.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: openfmr-sandbox-data}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: openfmr-sandbox-program}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 200Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: openfmr-sandbox}
+spec:
+  replicas: 1 # the limits and the signing key are in memory, so never more than one
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: openfmr-sandbox}}
+  template:
+    metadata: {labels: {app: openfmr-sandbox}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+      - name: postgres # started before the next step, and kept running
+        image: postgres:18-alpine
+        restartPolicy: Always
+        args: [-c, listen_addresses=127.0.0.1]
+        env:
+        - {name: POSTGRES_PASSWORD, valueFrom: {secretKeyRef: {name: openfmr-sandbox, key: admin-password}}}
+        volumeMounts: [{name: data, mountPath: /var/lib/postgresql}]
+        startupProbe: {exec: {command: [pg_isready, -q, -U, postgres, -h, 127.0.0.1]}, periodSeconds: 2, failureThreshold: 60}
+        securityContext: {runAsUser: 70, runAsGroup: 70, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+        resources:
+          requests: {cpu: 50m, memory: 128Mi}
+          limits: {cpu: 400m, memory: 384Mi}
+      # Only this step gets the administrator's password.
+      - name: migrate
+        image: &image gcr.io/distroless/static-debian12:nonroot
+        command: [/program/openfmr, migrate]
+        env:
+        - {name: OPENFMR_ADMIN_DATABASE_URL, valueFrom: {secretKeyRef: {name: openfmr-sandbox-migrate, key: OPENFMR_ADMIN_DATABASE_URL}}}
+        - {name: OPENFMR_OWNER_DATABASE_URL, valueFrom: {secretKeyRef: {name: openfmr-sandbox-server, key: OPENFMR_OWNER_DATABASE_URL}}}
+        - {name: OPENFMR_DATABASE_URL, valueFrom: {secretKeyRef: {name: openfmr-sandbox-server, key: OPENFMR_DATABASE_URL}}}
+        - {name: OPENFMR_PUBLIC_URL, value: "https://sandbox.openfmr.org"}
+        volumeMounts: &program [{name: program, mountPath: /program, readOnly: true}]
+        securityContext: &locked {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        resources: &server
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {cpu: 400m, memory: 256Mi}
+      containers:
+      - name: openfmr # only reachable from inside this pod
+        image: *image
+        command: [/program/openfmr, serve]
+        env:
+        - {name: OPENFMR_DATABASE_URL, valueFrom: {secretKeyRef: {name: openfmr-sandbox-server, key: OPENFMR_DATABASE_URL}}}
+        - {name: OPENFMR_PUBLIC_URL, value: "https://sandbox.openfmr.org"}
+        - {name: OPENFMR_LISTEN, value: "127.0.0.1:8081"}
+        volumeMounts: *program
+        securityContext: *locked
+        resources: *server
+      - name: sandbox
+        image: *image
+        command: [/program/sandbox]
+        env:
+        - {name: SANDBOX_DATABASE_URL, valueFrom: {secretKeyRef: {name: openfmr-sandbox-server, key: OPENFMR_OWNER_DATABASE_URL}}}
+        - {name: SANDBOX_PUBLIC_URL, value: "https://sandbox.openfmr.org"}
+        - {name: SANDBOX_OPENFMR_URL, value: "http://127.0.0.1:8081"}
+        - {name: SANDBOX_LISTEN, value: ":8080"}
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /readyz, port: 8080}, periodSeconds: 10}
+        livenessProbe: {httpGet: {path: /livez, port: 8080}, periodSeconds: 20, failureThreshold: 5}
+        volumeMounts: *program
+        securityContext: *locked
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {cpu: 100m, memory: 96Mi}
+      volumes:
+      - name: data
+        persistentVolumeClaim: {claimName: openfmr-sandbox-data}
+      - name: program
+        persistentVolumeClaim: {claimName: openfmr-sandbox-program}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: openfmr-sandbox}
+spec:
+  selector: {app: openfmr-sandbox}
+  ports: [{port: 80, targetPort: 8080}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: openfmr-sandbox
+  annotations: {cert-manager.io/cluster-issuer: letsencrypt-prod}
+spec:
+  ingressClassName: traefik
+  rules:
+  - host: sandbox.openfmr.org
+    http:
+      paths: [{path: /, pathType: Prefix, backend: {service: {name: openfmr-sandbox, port: {number: 80}}}}]
+  tls: [{hosts: [sandbox.openfmr.org], secretName: openfmr-sandbox-tls}]
