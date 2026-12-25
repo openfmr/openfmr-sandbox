@@ -20,7 +20,7 @@ func compress(a *http.Response) error {
 	r, w := io.Pipe()
 	go func() {
 		defer plain.Close()
-		z := gzip.NewWriter(w)
+		z, _ := gzip.NewWriterLevel(w, gzip.BestSpeed) // the sandbox has little CPU time
 		_, err := io.Copy(z, plain)
 		if err == nil {
 			err = z.Close()

@@ -40,7 +40,7 @@ spec:
         securityContext: {runAsUser: 70, runAsGroup: 70, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
         resources:
           requests: {cpu: 50m, memory: 128Mi}
-          limits: {cpu: 400m, memory: 384Mi}
+          limits: {cpu: 300m, memory: 384Mi}
       # Only this step gets the administrator's password.
       - name: migrate
         image: &image gcr.io/distroless/static-debian12:nonroot
@@ -54,7 +54,7 @@ spec:
         securityContext: &locked {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
         resources: &server
           requests: {cpu: 50m, memory: 64Mi}
-          limits: {cpu: 400m, memory: 256Mi}
+          limits: {cpu: 300m, memory: 256Mi}
       containers:
       - name: openfmr # only reachable from inside this pod
         image: *image
@@ -81,7 +81,7 @@ spec:
         securityContext: *locked
         resources:
           requests: {cpu: 10m, memory: 32Mi}
-          limits: {cpu: 100m, memory: 96Mi}
+          limits: {cpu: 300m, memory: 96Mi}
       volumes:
       - name: data
         persistentVolumeClaim: {claimName: openfmr-sandbox-data}
