@@ -69,7 +69,8 @@ func New(ctx context.Context, databaseURL, publicURL string, server *url.URL, li
 	s := &Sandbox{databaseURL: databaseURL, publicURL: publicURL, server: server, limits: limits, log: log, login: login,
 		spaces: map[string]*space{}, tokens: float64(limits.Burst), filled: time.Now()}
 	s.proxy = &httputil.ReverseProxy{
-		Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(server) },
+		Rewrite:        func(r *httputil.ProxyRequest) { r.SetURL(server) },
+		ModifyResponse: compress,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			var large *http.MaxBytesError
 			if errors.As(err, &large) {
